@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.jsonl
+*.safetensors
+*.gguf
+*.pth
+*.pt
+*.bin
+.env
+.env.*
+.cache/
+runs/
+checkpoints/
