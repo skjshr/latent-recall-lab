@@ -30,13 +30,21 @@ def episode(rng: random.Random, event_id: str, *, person=None, place=None, day=N
 
 
 def make_case(rng: random.Random, number: int, mode: str):
-    # Reserve days 20--30 for the relevant pair; distractors use days 1--10.
-    # A later version should remove this synthetic shortcut. Do not treat this
-    # fixture generator as representative of real-world retrieval distributions.
     person, place = rng.choice(PEOPLE), rng.choice(PLACES)
-    day = rng.randint(20, 30)
-    ids = [f"e{number:05d}_{i:02d}_{rng.getrandbits(32):08x}" for i in range(24)]
-    memory = [episode(rng, identifier) for identifier in ids]
+    day = rng.randint(1, 10)
+    ids = [f"{rng.getrandbits(64):016x}" for i in range(24)]
+    memory = []
+    # Mix same-day, same-person and same-place distractors. Only the intended
+    # pair shares all three index values; no target-specific date range.
+    for i, identifier in enumerate(ids):
+        other = episode(rng, identifier, day=day if i % 3 == 0 else None,
+                        person=person if i % 3 == 1 else None,
+                        place=place if i % 3 == 2 else None)
+        while (other["index"]["person"], other["index"]["place"], other["index"]["day"]) == (person, place, day):
+            other = episode(rng, identifier, day=day if i % 3 == 0 else None,
+                            person=person if i % 3 == 1 else None,
+                            place=place if i % 3 == 2 else None)
+        memory.append(other)
     a = episode(rng, ids[0], person=person, place=place, day=day)
     b = episode(rng, ids[1], person=person, place=place, day=day)
     t0 = rng.randint(0, 1410)
@@ -46,7 +54,7 @@ def make_case(rng: random.Random, number: int, mode: str):
     b["gist"]["object"] = a["gist"]["object"]
     b["detail"]["color"] = rng.choice([c for c in COLORS if c != a["detail"]["color"]])
     memory[0:2] = [a, b]
-    # Keep indices and ordering randomized, independent of target placement.
+    # Keep IDs opaque and ordering randomized, independent of target placement.
     rng.shuffle(memory)
     at = f"{t0 // 60:02d}:{t0 % 60:02d}"
     cue = {"person": person, "place": place, "day": day, "minute": t0}
